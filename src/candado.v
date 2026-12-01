@@ -1,4 +1,46 @@
 `timescale 1ns / 1ps
+`default_nettype none
+
+// Interfaz Tiny Tapeout para el candado.
+// ui_in[7:0]: clave a guardar o probar (X).
+// uio_in[0]: flanco ascendente para guardar la clave.
+// uio_in[1]: flanco ascendente para realizar un intento (antirrebote externo).
+// uo_out[6:0]: segmentos {g, f, e, d, c, b, a}, activos en alto.
+// uo_out[7]: punto decimal apagado.
+// uio_out[4:2]: {ALARMA, BLOQUEADO, ABIERTO}.
+module tt_um_candado_digital (
+    input  wire [7:0] ui_in,
+    output wire [7:0] uo_out,
+    input  wire [7:0] uio_in,
+    output wire [7:0] uio_out,
+    output wire [7:0] uio_oe,
+    input  wire       ena,
+    input  wire       clk,
+    input  wire       rst_n
+);
+    wire [6:0] segmentos; // {a, b, c, d, e, f, g}
+    wire abierto, bloqueado, alarma;
+
+    candado_digital_7seg candado (
+        .X(ui_in),
+        .GUARDAR(uio_in[0]),
+        .CLK(uio_in[1]),
+        .RESET(rst_n),
+        .DISPLAY(segmentos),
+        .ABIERTO(abierto),
+        .BLOQUEADO(bloqueado),
+        .ALARMA(alarma)
+    );
+
+    // Invertir el orden de los bits para coincidir con project.v.
+    assign uo_out = {1'b0, segmentos[0], segmentos[1], segmentos[2],
+                     segmentos[3], segmentos[4], segmentos[5], segmentos[6]};
+    assign uio_out = {3'b000, alarma, bloqueado, abierto, 2'b00};
+    assign uio_oe = 8'b00011100;
+
+    // El diseño original utiliza GUARDAR y CLK como relojes independientes.
+    wire _unused = &{ena, clk, uio_in[7:2], 1'b0};
+endmodule
 
 // Candado del esquema de Proteus. X[0] = X0 y X[7] = X7.
 module candado_digital (
